@@ -9,6 +9,8 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    MARKETING_VERSION: "1.0.2"
+    CURRENT_PROJECT_VERSION: "2"
     GENERATE_INFOPLIST_FILE: YES
 targets:
   OfflineMC:
@@ -20,6 +22,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.phuf2012.offlinemc
         INFOPLIST_KEY_CFBundleDisplayName: OfflineMC
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "OfflineMC uses your local Wi-Fi or Personal Hotspot to discover and relay Minecraft Bedrock worlds."
         INFOPLIST_KEY_NSBonjourServices:
           - _minecraft._udp

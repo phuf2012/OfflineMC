@@ -3,66 +3,164 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var network = BedrockNetwork()
-    @State private var worldName = "Offline World"
-    @State private var hostIP = LocalNetwork.detect().map { $0.address.hasPrefix("172.20.10.") ? "172.20.10.1" : $0.address } ?? "172.20.10.1"
-    @State private var portText = "19132"
+    @AppStorage("offlineMC.worldName") private var worldName = "Offline World"
+    @AppStorage("offlineMC.hostIP") private var hostIP = LocalNetwork.detect().map { $0.address.hasPrefix("172.20.10.") ? "172.20.10.1" : $0.address } ?? "172.20.10.1"
+    @AppStorage("offlineMC.port") private var portText = "19132"
+    @AppStorage("offlineMC.selectedProfile") private var selectedProfile = "Player"
     @State private var relayEnabled = false
 
+    var body: some View {
+        TabView {
+            HostView(network: network, worldName: $worldName, hostIP: $hostIP, portText: $portText, relayEnabled: $relayEnabled, selectedProfile: selectedProfile)
+                .tabItem { Label("Host", systemImage: "dot.radiowaves.left.and.right") }
+            SettingsView(network: network, hostIP: $hostIP, portText: $portText, worldName: $worldName)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+            ProfilesView(selectedProfile: $selectedProfile)
+                .tabItem { Label("Players", systemImage: "person.crop.circle") }
+        }
+        .tint(.mint)
+        .preferredColorScheme(.dark)
+        .task { network.refresh() }
+    }
+}
+
+private struct HostView: View {
+    @ObservedObject var network: BedrockNetwork
+    @Binding var worldName: String
+    @Binding var hostIP: String
+    @Binding var portText: String
+    @Binding var relayEnabled: Bool
+    @AppStorage("offlineMC.haptics") private var hapticsEnabled = true
+    let selectedProfile: String
     private var port: UInt16 { UInt16(portText) ?? 19132 }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
-                    header
+                VStack(spacing: 18) {
+                    HStack(spacing: 14) {
+                        OfflineMCLogo(size: 62)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("OfflineMC").font(.largeTitle.bold())
+                            Text("LOCAL WORLDS. NO INTERNET.").font(.caption2.bold().tracking(1.2)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+
                     VStack(alignment: .leading, spacing: 14) {
-                        field("World Name", text: $worldName, icon: "globe.americas.fill")
-                        field("Host IP", text: $hostIP, icon: "network")
-                        field("Port", text: $portText, icon: "dot.radiowaves.left.and.right", keyboard: .numberPad)
-                        HStack(spacing: 8) { Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.mint); Text(network.network.map { "Local IP \($0.address)  •  Broadcast \($0.broadcast)" } ?? "Wi-Fi or Personal Hotspot not detected").font(.caption).foregroundStyle(.secondary) }
-                    }.padding(18).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
-                    Button { network.isBroadcasting ? network.stop() : network.start(name: worldName, port: port) } label: {
-                        Label(network.isBroadcasting ? "Stop Broadcasting" : "Start Broadcasting", systemImage: network.isBroadcasting ? "stop.fill" : "dot.radiowaves.left.and.right")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 18)
-                    }.buttonStyle(.borderedProminent).tint(network.isBroadcasting ? .red : .green).clipShape(RoundedRectangle(cornerRadius: 16))
-                    HStack { Label(network.isBroadcasting ? "LIVE" : "IDLE", systemImage: "circle.fill").font(.caption.bold()).foregroundStyle(network.isBroadcasting ? .green : .secondary); Spacer(); Text("\(network.packetsSent) packets sent").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
-                    relayCard
+                        Text("HOST WORLD").font(.caption.bold()).tracking(1.1).foregroundStyle(.secondary)
+                        OfflineField(title: "World name", text: $worldName, icon: "globe.americas.fill")
+                        HStack(spacing: 12) {
+                            OfflineField(title: "Host IP", text: $hostIP, icon: "network")
+                            OfflineField(title: "Port", text: $portText, icon: "number", keyboard: .numberPad).frame(maxWidth: 105)
+                        }
+                        HStack(spacing: 8) {
+                            Image(systemName: "wifi").foregroundStyle(.mint)
+                            Text(network.network.map { "\($0.address)  ·  Broadcast \($0.broadcast)" } ?? "Connect to Wi-Fi or Personal Hotspot")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }.padding(18).offlineCard()
+
+                    Button(action: toggleBroadcast) {
+                        HStack(spacing: 10) {
+                            Image(systemName: network.isBroadcasting ? "stop.fill" : "dot.radiowaves.left.and.right")
+                            Text(network.isBroadcasting ? "Stop Broadcasting" : "Start Broadcasting")
+                        }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 17)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(network.isBroadcasting ? .red : .mint)
+                    .clipShape(Capsule())
+
+                    HStack(spacing: 12) {
+                        Image(systemName: network.isBroadcasting ? "dot.radiowaves.left.and.right" : "moon.zzz.fill")
+                            .font(.title3).foregroundStyle(network.isBroadcasting ? .mint : .secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(network.isBroadcasting ? "Broadcasting" : "Ready to host").font(.subheadline.weight(.semibold))
+                            Text(network.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(network.packetsSent)").font(.title3.monospacedDigit().bold())
+                            Text("PACKETS").font(.caption2.bold()).foregroundStyle(.secondary)
+                        }
+                    }.padding(16).offlineCard()
+
+                    HStack {
+                        Label(selectedProfile, systemImage: "person.fill")
+                        Spacer()
+                        Text("LOCAL PLAYER").font(.caption2.bold()).tracking(0.8).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(.mint).padding(.horizontal, 4)
+
+                    relaySection
                     guide
-                    Text(network.status).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                }.padding(20)
+                }.padding(.horizontal, 18).padding(.bottom, 20)
             }
-            .background(Color(red: 0.035, green: 0.055, blue: 0.08).ignoresSafeArea())
-            .navigationTitle("OfflineMC").navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-        }.preferredColorScheme(.dark)
-    }
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack { Image(systemName: "cube.transparent.fill").font(.system(size: 28)); Text("OfflineMC").font(.largeTitle.bold()) }.foregroundStyle(.green)
-            Text("Find and share Bedrock worlds on your local network. No internet required.").font(.subheadline).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-    }
-    private func field(_ title: String, text: Binding<String>, icon: String, keyboard: UIKeyboardType = .default) -> some View {
-        VStack(alignment: .leading, spacing: 7) { Text(title.uppercased()).font(.caption2.bold()).foregroundStyle(.secondary)
-            HStack { Image(systemName: icon).foregroundStyle(.green).frame(width: 20); TextField(title, text: text).keyboardType(keyboard).textInputAutocapitalization(.never).autocorrectionDisabled() }
-                .padding(12).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 11))
+            .background(OfflineBackground())
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
-    private var relayCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: $relayEnabled) { VStack(alignment: .leading, spacing: 3) { Text("UDP relay").font(.headline); Text("Forward traffic to the host world").font(.caption).foregroundStyle(.secondary) } }.tint(.green)
-                .onChange(of: relayEnabled) { enabled in if enabled { network.startRelay(host: hostIP, port: port) } else { network.stopRelay() } }
-            if relayEnabled { Text("Relay listens on this device at UDP 19133. Configure the joining client to use this device as its relay endpoint.").font(.caption).foregroundStyle(.secondary) }
-        }.padding(16).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+
+    private func toggleBroadcast() {
+        if hapticsEnabled { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        if network.isBroadcasting { network.stop() } else { network.start(name: worldName, port: port) }
     }
+
+    private var relaySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $relayEnabled) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("UDP relay").font(.subheadline.weight(.semibold))
+                    Text("Forward traffic to the host address").font(.caption).foregroundStyle(.secondary)
+                }
+            }.tint(.mint)
+                .onChange(of: relayEnabled) { enabled in
+                    if enabled { network.startRelay(host: hostIP, port: port) } else { network.stopRelay() }
+                }
+            if relayEnabled {
+                Text("Listening on this device at UDP 19133. The joining client needs a compatible way to use this relay.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }.padding(16).offlineCard()
+    }
+
     private var guide: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("HOW TO PLAY").font(.caption.bold()).foregroundStyle(.secondary)
-            step(1, "Connect both devices", "Use the same Personal Hotspot or Wi-Fi router.")
-            step(2, "Start the host world", "Open the world in Minecraft and enable Multiplayer.")
-            step(3, "Broadcast and join", "Tap Start Broadcasting, then look under Friends → LAN Games.")
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
+            Text("QUICK START").font(.caption.bold()).tracking(1).foregroundStyle(.secondary)
+            GuideRow(number: 1, title: "Connect both devices", subtitle: "Use the same hotspot or Wi-Fi router.")
+            GuideRow(number: 2, title: "Open your Minecraft world", subtitle: "Enable Multiplayer in the world's settings.")
+            GuideRow(number: 3, title: "Broadcast and join", subtitle: "Check Friends → LAN Games on the other device.")
+        }.padding(18).offlineCard()
     }
-    private func step(_ number: Int, _ title: String, _ subtitle: String) -> some View {
-        HStack(alignment: .top, spacing: 12) { Text("\(number)").font(.subheadline.bold()).foregroundStyle(.black).frame(width: 28, height: 28).background(.green, in: Circle()); VStack(alignment: .leading, spacing: 3) { Text(title).font(.subheadline.bold()); Text(subtitle).font(.caption).foregroundStyle(.secondary) } }
+}
+
+private struct GuideRow: View {
+    let number: Int
+    let title: String
+    let subtitle: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)").font(.caption.bold()).foregroundStyle(.black)
+                .frame(width: 26, height: 26).background(.mint, in: Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct OfflineField: View {
+    let title: String
+    @Binding var text: String
+    let icon: String
+    var keyboard: UIKeyboardType = .default
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title.uppercased()).font(.caption2.bold()).tracking(0.7).foregroundStyle(.secondary)
+            HStack(spacing: 9) {
+                Image(systemName: icon).foregroundStyle(.mint).frame(width: 18)
+                TextField(title, text: $text).keyboardType(keyboard).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }.padding(12).background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 }

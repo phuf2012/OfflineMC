@@ -1,16 +1,18 @@
 # OfflineMC
 
-OfflineMC is a native SwiftUI companion app for Minecraft Bedrock local multiplayer. It detects a supported local IPv4 interface, shows the subnet broadcast address, and sends RakNet Unconnected Pong discovery datagrams on UDP port `19132` every 1.5 seconds. An optional UDP relay can forward datagrams to a configured host.
+OfflineMC is a native SwiftUI companion app for Minecraft Bedrock local multiplayer. Version 1.0.2 Beta adds a custom cube-and-signal app icon, an iOS 26 Liquid Glass treatment with an iOS 16-compatible fallback, and dedicated Host, Settings, and local Player Profiles tabs. It detects a supported local IPv4 interface, shows the subnet broadcast address, and sends RakNet Unconnected Pong discovery datagrams on UDP port `19132` every 1.5 seconds. An optional UDP relay can forward datagrams to a configured host.
 
-## Download OfflineMC 1.0
+## Download OfflineMC 1.0.2 Beta
 
-Get the latest release here: **[OfflineMC 1.0 Release](https://github.com/phuf2012/OfflineMC/releases/latest)**. Download `OfflineMC.ipa` from the release assets.
+Get the latest release here: **[OfflineMC 1.0.2 Beta](https://github.com/phuf2012/OfflineMC/releases/tag/v1.0.2-beta)**. Download `OfflineMC.ipa` from the release assets.
 
-The published IPA is an **unsigned development build**. iOS will not install it directly from the Files app. Sign it with an Apple development certificate or use a compatible sideloading tool before installing it. This IPA is not signed for App Store distribution.
+The published 1.0.2 Beta IPA is an **unsigned development build**. iOS will not install it directly from the Files app. Sign it with an Apple development certificate or use a compatible sideloading tool before installing it. This IPA is not signed for App Store distribution.
 
 ## Features
 
 - Dark SwiftUI interface with editable world name, host IP, and UDP port.
+- Host, Settings, and local Player Profiles tabs.
+- Custom cube-and-signal app icon; Liquid Glass cards on iOS 26+ with a material fallback on earlier supported iOS versions.
 - Local IPv4 detection using `getifaddrs`, checking `en0`, `en2`, and `bridge100`.
 - Subnet broadcast calculation from the detected address and netmask.
 - RakNet Unconnected Pong (`0x1c`) packet broadcaster with a live send counter.
@@ -25,6 +27,10 @@ The published IPA is an **unsigned development build**. iOS will not install it 
 3. Open OfflineMC, allow Local Network access when prompted, and start broadcasting. Check **Friends → LAN Games** on the joining device.
 
 The app checks `en0`, `en2`, and `bridge100` for a local IPv4 address and derives the subnet broadcast address from its netmask. The Host IP field defaults to `172.20.10.1` when the detected address is in the common iPhone hotspot range (`172.20.10.x`); otherwise it uses the detected address. Both Host IP and port are editable.
+
+## Player profiles
+
+The Players tab stores player display names locally on this device and lets you choose the active profile shown on the Host screen. It does not sign in to Minecraft or connect to Microsoft.
 
 ## UDP relay
 
@@ -55,7 +61,11 @@ The GitHub Actions workflow at `.github/workflows/build-ipa.yml` also builds an 
 ```text
 OfflineMC/
   BedrockNetwork.swift   # UDP broadcaster and optional relay
-  ContentView.swift      # SwiftUI interface
+  ContentView.swift      # Host tab and broadcast controls
+  SettingsView.swift     # Network preferences
+  ProfilesView.swift     # Local player profiles
+  BrandStyle.swift       # Logo and Liquid Glass styling
+  Assets.xcassets/       # App icon
   LocalNetwork.swift     # getifaddrs interface and subnet detection
   OfflineMCApp.swift     # App entry point
 .github/workflows/
