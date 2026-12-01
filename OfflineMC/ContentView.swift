@@ -42,7 +42,7 @@ private struct HostView: View {
                         OfflineMCLogo(size: 62)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("OfflineMC").font(.largeTitle.bold())
-                            Text("LOCAL WORLDS. NO INTERNET.").font(.caption2.bold().tracking(1.2)).foregroundStyle(.secondary)
+                            Text("LOCAL WORLDS. NO INTERNET.").font(.caption2.bold()).tracking(1.2).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
