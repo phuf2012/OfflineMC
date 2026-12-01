@@ -89,7 +89,7 @@ final class BedrockNetwork: ObservableObject {
             relay.start(queue: .global(qos: .utility))
         } catch { status = "Relay error: \(error.localizedDescription)" }
     }
-    private func receiveRelay(_ incoming: NWConnection, host: String, port: NWEndpoint.Port) {
+    nonisolated private func receiveRelay(_ incoming: NWConnection, host: String, port: NWEndpoint.Port) {
         incoming.receiveMessage { [weak self] data, _, _, error in
             guard let self, let data, error == nil else { return }
             let outgoing = NWConnection(host: NWEndpoint.Host(host), port: port, using: .udp)
