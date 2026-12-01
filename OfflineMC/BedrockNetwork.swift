@@ -26,8 +26,16 @@ final class BedrockNetwork: ObservableObject {
         sender = conn
         conn.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
-                if case .failed(let error) = state { self?.status = "Broadcast error: \(error.localizedDescription)" }
-                if case .ready = state { self?.status = "Broadcasting on \(network.broadcast):\(port)" }
+                switch state {
+                case .failed(let error):
+                    self?.failBroadcast(error)
+                case .waiting(let error):
+                    self?.status = Self.broadcastErrorMessage(error)
+                case .ready:
+                    self?.status = "Broadcasting on \(network.broadcast):\(port)"
+                default:
+                    break
+                }
             }
         }
         conn.start(queue: .global(qos: .utility))
@@ -39,7 +47,7 @@ final class BedrockNetwork: ObservableObject {
             conn.send(content: payload, completion: .contentProcessed { error in
                 Task { @MainActor in
                     if error == nil { self?.packetsSent += 1 }
-                    else if let error { self?.status = "Send failed: \(error.localizedDescription)" }
+                    else if let error { self?.failBroadcast(error) }
                 }
             })
         }
@@ -53,6 +61,20 @@ final class BedrockNetwork: ObservableObject {
         sender?.cancel(); sender = nil
         isBroadcasting = false
         status = "Broadcast stopped"
+    }
+
+    private func failBroadcast(_ error: NWError) {
+        timer?.cancel(); timer = nil
+        sender?.cancel(); sender = nil
+        isBroadcasting = false
+        status = Self.broadcastErrorMessage(error)
+    }
+
+    private static func broadcastErrorMessage(_ error: NWError) -> String {
+        if case let .posix(code) = error, code == .EACCES || code == .EPERM {
+            return "iOS denied UDP broadcast. Allow Local Network access and install a build signed with Apple's approved Multicast Networking entitlement."
+        }
+        return "Broadcast failed: \(error.localizedDescription)"
     }
 
     // Bedrock RakNet Unconnected Pong: ID, timestamp, server GUID, magic, then MOTD.

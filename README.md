@@ -28,6 +28,10 @@ The published 1.0.2 Beta IPA is an **unsigned development build**. iOS will not 
 
 The app checks `en0`, `en2`, and `bridge100` for a local IPv4 address and derives the subnet broadcast address from its netmask. The Host IP field defaults to `172.20.10.1` when the detected address is in the common iPhone hotspot range (`172.20.10.x`); otherwise it uses the detected address. Both Host IP and port are editable.
 
+## iOS UDP broadcast permission
+
+iOS requires the Apple-approved com.apple.developer.networking.multicast entitlement to send UDP broadcast. OfflineMC declares this entitlement in OfflineMC.entitlements, but Apple must approve it for the developer account and the app must be code-signed with a provisioning profile that includes it. The unsigned GitHub Actions IPA cannot enable broadcast by itself. Request access from [Apple's Multicast Networking Entitlement page](https://developer.apple.com/contact/request/networking-multicast). Also allow OfflineMC under **Settings → Privacy & Security → Local Network** on the iPhone.
+
 ## Player profiles
 
 The Players tab stores player display names locally on this device and lets you choose the active profile shown on the Host screen. It does not sign in to Minecraft or connect to Microsoft.
